@@ -6,8 +6,12 @@
 using namespace std;
 using namespace filesystem;
 using namespace Qt;
+using namespace cpr;
+using namespace nlohmann;
 
 const string appDataPath = getAppDataPath() + "\\PopU27\\27Launcher\\";
+
+const string currentVersion = "0.2.0";
 
 // Updates the launcher
 int updateLauncher(string url, function<void(size_t, size_t)> progressCallback)
@@ -18,11 +22,43 @@ int updateLauncher(string url, function<void(size_t, size_t)> progressCallback)
         downloadAppUpdate(url, appDataPath + "\\downloads", progressCallback);
         return 0;
     }
-    catch(const std::exception& e)
+    catch(const exception& e)
     {
-        std::cerr << e.what() << '\n';
+        cerr << e.what() << '\n';
         return 1;
     }
+}
+
+bool isNewReleaseAvailable(const string& repo) {
+    string url = "https://api.github.com/repos/PopU27/" + repo + "/releases/latest";
+
+    Response r = Get(
+        Url{url},
+        Header{
+            {"User-Agent", "27Launcher"},
+            {"Accept", "application/vnd.github+json"}
+        },
+        Timeout{5000}
+    );
+
+    if (r.status_code != 200) {
+        cerr << "Failed to check for updates. HTTP Status: " << r.status_code << "\n";
+        return false;
+    }
+
+    try {
+        json releaseData = json::parse(r.text);
+        string latestTag = releaseData["tag_name"];
+
+        if (latestTag != currentVersion) {
+            cout << "New release available: " << latestTag << "\n";
+            return true;
+        }
+    } catch (const json::exception& e) {
+        std::cerr << "JSON parsing error: " << e.what() << "\n";
+    }
+
+    return false;
 }
 
 // Downloads .zip file from url and saves to the dir
@@ -74,6 +110,8 @@ int main(int argc, char *argv[])
     const string joatApiUrl = "https://api.github.com/repos/PopU27/Jack-of-All-Trades/contents/Builds/Windows/Latest";
     const string launcherUpdateUrl = "https://github.com/PopU27/27Launcher/releases/latest/download/27LauncherSetup.exe";
 
+    string currentVersion = "v1.0.0";
+
     QApplication app(argc, argv);
 
     QWidget mainWindow;
@@ -122,6 +160,7 @@ int main(int argc, char *argv[])
     setUpWidget(joatButton, titleLayout);
 
     QPushButton *update = new QPushButton("Update", titlePage);
+    update->setEnabled(isNewReleaseAvailable("27Launcher"));
     setUpWidget(update, titleLayout);
 
     QPushButton *quit = new QPushButton("Quit", titlePage);
@@ -176,7 +215,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(quit, &QPushButton::clicked, &mainWindow, &QWidget::close);
 
-    // --- Update page --- STARTED ELSEWHERE, ADDED HERE
+    // --- Update page ---
     stackedWidget->addWidget(updatePage);
 
     // --- Jack of All Trades page ---

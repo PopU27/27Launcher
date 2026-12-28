@@ -63,7 +63,7 @@ int downloadLatestZip(const string& apiUrl, const string& name, function<void(si
     Response apiResponse = Get(
         Url{apiUrl},
         Header{
-            {"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) 27Launcher/1.0"},
+            {"User-Agent", "27Launcher"},
             {"Accept", "application/vnd.github+json"},
         },
         VerifySsl{false}
