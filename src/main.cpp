@@ -133,9 +133,6 @@ int main(int argc, char *argv[])
     QVBoxLayout * updateLayout = new QVBoxLayout(updatePage);
 
     QProgressBar *updateProgressBar = new QProgressBar(updatePage);
-    updateProgressBar->setRange(0, 100);
-    updateProgressBar->setValue(45);
-    setUpWidget(updateProgressBar, updateLayout, 500);
 
     // --- TITLE PAGE ---
     QWidget *titlePage = new QWidget();
@@ -202,6 +199,9 @@ int main(int argc, char *argv[])
     QObject::connect(quit, &QPushButton::clicked, &mainWindow, &QWidget::close);
 
     // --- Update page ---
+    updateProgressBar->setRange(0, 100);
+    updateProgressBar->setValue(45);
+    setUpWidget(updateProgressBar, updateLayout, 500);
     stackedWidget->addWidget(updatePage);
 
     // --- Jack of All Trades page ---
