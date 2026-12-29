@@ -100,8 +100,6 @@ int main(int argc, char *argv[])
         }   
     }
 
-    string currentVersion = "v1.0.0";
-
     QApplication app(argc, argv);
 
     QWidget mainWindow;
