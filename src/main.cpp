@@ -9,6 +9,7 @@ using namespace filesystem;
 using namespace Qt;
 using namespace cpr;
 using namespace nlohmann;
+using namespace elz;
 
 const string appDataPath = getAppDataPath() + "/PopU27/27Launcher";
 
@@ -23,7 +24,7 @@ int updateApp(string url, string fileName, function<void(size_t, size_t)> progre
         downloadAppUpdate(url, appDataPath + "/downloads", fileName, progressCallback);
         if (zipped)
         {
-            elz::extractZip(appDataPath + "/downloads/" + fileName, appDataPath + "/games/Jack-of-All-Trades/");
+            extractZip(appDataPath + "/downloads/" + fileName, appDataPath + "/games/Jack-of-All-Trades/");
         }
         return 0;
     }
@@ -92,6 +93,7 @@ int main(int argc, char *argv[])
 {
     const string joatUpdateUrl = "https://github.com/PopU27/Jack-of-All-Trades/releases/latest/download/JackOfAllTrades.zip";
     const string launcherUpdateUrl = "https://github.com/PopU27/27Launcher/releases/latest/download/27LauncherSetup.exe";
+    bool joatIsDownloaded;
 
     // Remove all files in downloads (these are temp and just taking up space)
     if (exists(appDataPath + "/downloads") || is_directory(appDataPath + "/downloads")) {
@@ -205,6 +207,11 @@ int main(int argc, char *argv[])
     stackedWidget->addWidget(updatePage);
 
     // --- Jack of All Trades page ---
+    path joatPath = path(appDataPath) / "games" / "Jack-of-All-Trades" / "Builds" / "JackOfAllTrades.exe";
+    joatIsDownloaded = exists(joatPath);
+    cout << exists(joatPath) << endl;
+
+
     QWidget *joatPage = new QWidget(stackedWidget);
     QVBoxLayout * joatLayout = new QVBoxLayout(joatPage);
 
@@ -212,9 +219,10 @@ int main(int argc, char *argv[])
     setUpWidget(joatTitle, joatLayout, 300, 50, 20);
 
     QPushButton *playJoat = new QPushButton("Play", joatPage);
+    playJoat->setEnabled(joatIsDownloaded);
     setUpWidget(playJoat, joatLayout);
 
-    QPushButton *updateJoat = new QPushButton("Update", joatPage);
+    QPushButton *updateJoat = new QPushButton(joatIsDownloaded ? "Update" : "Download", joatPage);
     //updateJoat->setEnabled(isNewReleaseAvailable("Jack-of-All-Trades", currentJoatVersion));
     setUpWidget(updateJoat, joatLayout);
 
