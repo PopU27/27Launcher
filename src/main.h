@@ -10,6 +10,7 @@
 #include <QThreadPool>
 #include <QStackedWidget>
 #include <QProgressBar>
+#include <QProcess>
 #include <filesystem>
 #include <functional>
 

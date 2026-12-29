@@ -3,7 +3,7 @@
 ; Non-commercial use only
 
 #define MyAppName "27Launcher"
-#define MyAppVersion "0.1.3"
+#define MyAppVersion "0.2"
 #define MyAppPublisher "PopU27"
 #define MyAppURL "https://github.com/PopU27/27Launcher"
 #define MyAppExeName "27Launcher.exe"
@@ -44,9 +44,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "E:\rodgo\CodeProjects\27Launcher\build\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-Source: "E:\msys64\ucrt64\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "*"; DestDir: "{app}"; Excludes: "createinstaller.iss,Redist\*,Output\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "E:\msys64\ucrt64\etc\ssl\certs\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
@@ -57,3 +55,5 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\*"

@@ -12,7 +12,7 @@
 
 #include <functional>
 
-int downloadAppUpdate(const std::string& url, const std::string& dir,
+int downloadAppUpdate(const std::string& url, const std::string& dir, const std::string& fileName,
                 std::function<void(size_t, size_t)> progressCallback);
 
 

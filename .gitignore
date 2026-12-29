@@ -35,3 +35,4 @@
 # Builds and deps
 build/
 11Zip/
+deploy/

@@ -1,6 +1,7 @@
 #include "main.h"
 #include "downloader.h"
 #include "getAppDataPath.h"
+#include "getCaBundlePath.h"
 #include "SlidingStackedWidget.h"
 
 using namespace std;
@@ -9,17 +10,21 @@ using namespace Qt;
 using namespace cpr;
 using namespace nlohmann;
 
-const string appDataPath = getAppDataPath() + "\\PopU27\\27Launcher\\";
+const string appDataPath = getAppDataPath() + "/PopU27/27Launcher";
 
-const string currentVersion = "0.2.0";
+const string currentLauncherVersion = "0.2";
 
 // Updates the launcher
-int updateLauncher(string url, function<void(size_t, size_t)> progressCallback)
+int updateApp(string url, string fileName, function<void(size_t, size_t)> progressCallback, bool zipped = false)
 {
     cout << "Updating app..." << endl;
     try
     {
-        downloadAppUpdate(url, appDataPath + "\\downloads", progressCallback);
+        downloadAppUpdate(url, appDataPath + "/downloads", fileName, progressCallback);
+        if (zipped)
+        {
+            elz::extractZip(appDataPath + "/downloads/" + fileName, appDataPath + "/games/Jack-of-All-Trades/");
+        }
         return 0;
     }
     catch(const exception& e)
@@ -29,15 +34,16 @@ int updateLauncher(string url, function<void(size_t, size_t)> progressCallback)
     }
 }
 
-bool isNewReleaseAvailable(const string& repo) {
+bool isNewReleaseAvailable(const string& repo, const string& currentVersion) {
     string url = "https://api.github.com/repos/PopU27/" + repo + "/releases/latest";
 
     Response r = Get(
         Url{url},
         Header{
             {"User-Agent", "27Launcher"},
-            {"Accept", "application/vnd.github+json"}
+            {"Accept", "application/vnd.github+json"},
         },
+        Ssl(ssl::CaInfo{getCaBundlePath()}),
         Timeout{5000}
     );
 
@@ -59,29 +65,6 @@ bool isNewReleaseAvailable(const string& repo) {
     }
 
     return false;
-}
-
-// Downloads .zip file from url and saves to the dir
-void updateGame(string url, string name, function<void(size_t, size_t)> progressCallback)
-{
-    string fullPath = appDataPath + "games\\" + name;
-
-    try {
-        downloadLatestZip(url, fullPath + ".zip", progressCallback);
-    } catch(const exception& e) {
-        cerr << "Error downloading update" << endl;
-        return;
-    }
-
-    cout << "Extracting..." << endl;
-    try {
-        elz::extractZip(fullPath + ".zip", appDataPath + "games\\" + name);
-    } catch(const exception& e) {
-        cerr << "Error extracting file: " << e.what() << endl;
-        return;
-    }
-
-    cout << "Update complete" << endl;
 }
 
 // Helper to make widgets easier
@@ -107,8 +90,15 @@ void setUpWidget(QWidget *widget, QLayout *layout, float width = 150, float heig
 
 int main(int argc, char *argv[])
 {
-    const string joatApiUrl = "https://api.github.com/repos/PopU27/Jack-of-All-Trades/contents/Builds/Windows/Latest";
+    const string joatUpdateUrl = "https://github.com/PopU27/Jack-of-All-Trades/releases/latest/download/JackOfAllTrades.zip";
     const string launcherUpdateUrl = "https://github.com/PopU27/27Launcher/releases/latest/download/27LauncherSetup.exe";
+
+    // Remove all files in downloads (these are temp and just taking up space)
+    if (exists(appDataPath + "/downloads") || is_directory(appDataPath + "/downloads")) {
+        for (const auto& entry : directory_iterator(appDataPath + "/downloads")) {
+            remove_all(entry.path());
+        }   
+    }
 
     string currentVersion = "v1.0.0";
 
@@ -160,7 +150,7 @@ int main(int argc, char *argv[])
     setUpWidget(joatButton, titleLayout);
 
     QPushButton *update = new QPushButton("Update", titlePage);
-    update->setEnabled(isNewReleaseAvailable("27Launcher"));
+    update->setEnabled(isNewReleaseAvailable("27Launcher", currentLauncherVersion));
     setUpWidget(update, titleLayout);
 
     QPushButton *quit = new QPushButton("Quit", titlePage);
@@ -188,11 +178,10 @@ int main(int argc, char *argv[])
 
                 QMetaObject::invokeMethod(updateProgressBar, [=]() {
                         updateProgressBar->setValue(percentage);
-                }, Qt::QueuedConnection);
+                }, QueuedConnection);
             };
 
-            int downloadResult = updateLauncher(launcherUpdateUrl, onProgressChange);
-
+            int downloadResult = updateApp(launcherUpdateUrl, "27LauncherSetup.exe", onProgressChange, false);
             path targetPath = path(appDataPath) / "downloads" / "27LauncherSetup.exe";
 
             if (downloadResult == 0 && exists(targetPath)) {
@@ -207,7 +196,6 @@ int main(int argc, char *argv[])
 
             QMetaObject::invokeMethod(update, [=]() {
                 stackedWidget->slideToWidget(0, SlidingStackedWidget::RightToLeft);
-                update->setEnabled(true);
                 quit->setEnabled(true);
             }, QueuedConnection);
         });
@@ -229,6 +217,7 @@ int main(int argc, char *argv[])
     setUpWidget(playJoat, joatLayout);
 
     QPushButton *updateJoat = new QPushButton("Update", joatPage);
+    //updateJoat->setEnabled(isNewReleaseAvailable("Jack-of-All-Trades", currentJoatVersion));
     setUpWidget(updateJoat, joatLayout);
 
     QPushButton *backButtonJoat = new QPushButton("Home", joatPage);
@@ -245,24 +234,32 @@ int main(int argc, char *argv[])
             updateJoat->setEnabled(false);
             playJoat->setEnabled(false);
 
-            QThreadPool::globalInstance()->start([=]() {
-                
-                int result = system(targetPath.string().c_str());
+            QProcess *process = new QProcess(playJoat);
+            process->setWorkingDirectory(QString::fromStdString(targetPath.parent_path().string()));
 
-                QMetaObject::invokeMethod(playJoat, [=]() {
-                    updateJoat->setEnabled(true);
-                    playJoat->setEnabled(true);
-                }, QueuedConnection);
+            QObject::connect(process, &QProcess::finished, playJoat, [=](int exitCode, QProcess::ExitStatus exitStatus) {
+                updateJoat->setEnabled(true);
+                playJoat->setEnabled(true);
+                process->deleteLater();
             });
+
+            QObject::connect(process, &QProcess::errorOccurred, playJoat, [=](QProcess::ProcessError error) {
+                cerr << "Failed to start game: " << process->errorString().toStdString() << endl;
+                updateJoat->setEnabled(true);
+                playJoat->setEnabled(true);
+                process->deleteLater();
+            });
+
+            process->start(QString::fromStdString(targetPath.string()));
         } else {
             cerr << targetPath << " does not exist!" << endl;
         }
-        
     });
 
     QObject::connect(updateJoat, &QPushButton::clicked, [=]() {
         updateJoat->setEnabled(false);
         playJoat->setEnabled(false);
+        quit->setEnabled(false);
 
         updateProgressBar->setValue(0);
         stackedWidget->slideToWidget(1, SlidingStackedWidget::LeftToRight);
@@ -276,12 +273,12 @@ int main(int argc, char *argv[])
                 }, Qt::QueuedConnection);
             };
 
-            updateGame(joatApiUrl, "Jack-of-All-Trades", onProgressChange);
+            int downloadResult = updateApp(joatUpdateUrl, "JackOfAllTrades.zip", onProgressChange, true);
 
             QMetaObject::invokeMethod(updateJoat, [=]() {
-                stackedWidget->slideToWidget(2, SlidingStackedWidget::RightToLeft);
-                updateJoat->setEnabled(true);
+                stackedWidget->slideToWidget(0, SlidingStackedWidget::RightToLeft);
                 playJoat->setEnabled(true);
+                quit->setEnabled(true);
             }, QueuedConnection);
         });
     });
